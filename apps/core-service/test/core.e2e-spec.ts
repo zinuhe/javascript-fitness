@@ -995,6 +995,34 @@ describe('core-service (e2e)', () => {
         expect(inUse.body.title).toBe('exercise.in_use');
       });
 
+      it('keep supersets per day, and only between an exercise and a next one (422)', async () => {
+        const token = tokenFor();
+        const { routine, bench, row, squat } = await threeDaySplit(token);
+        expect(routine.days.map((d) => d.supersets)).toEqual([[], [], []]);
+
+        const res = await as(token)
+          .post('/routines', {
+            name: 'Full body',
+            days: [{ name: 'A', exerciseIds: [squat.id, bench.id, row.id], supersets: [1] }],
+          })
+          .expect(201);
+        const created = res.body as Routine;
+        expect(created.days[0].supersets).toEqual([1]);
+        const read = await as(token).get(`/routines/${created.id}`).expect(200);
+        expect((read.body as Routine).days[0].supersets).toEqual([1]);
+
+        const last = await as(token)
+          .post('/routines', {
+            name: 'Broken',
+            days: [{ exerciseIds: [squat.id, bench.id], supersets: [1] }],
+          })
+          .expect(422);
+        expect(last.body).toMatchObject({
+          title: 'routine.invalid_superset',
+          errors: { supersets: ['day 1: 1'] },
+        });
+      });
+
       it('go only in warm-ups, are never logged, and stay warm-ups (422, 400)', async () => {
         const token = tokenFor();
         const { bench } = await threeDaySplit(token);

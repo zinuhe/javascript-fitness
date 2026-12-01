@@ -122,6 +122,49 @@ describe('routines', () => {
     expect(days[1].id).toBe(routine.days[0].id);
   });
 
+  it('joins two exercises in a superset, explained wherever the day shows', async () => {
+    const me = signedInAs();
+    const { bench, row, squat } = seedCatalog();
+    const routine = seedRoutine(me.id, {
+      name: 'Full body',
+      days: [{ name: 'A', exerciseIds: [squat.id, bench.id, row.id] }],
+    });
+    const { user, router } = renderApp(`/routines/${routine.id}/edit`);
+
+    // The last exercise has no next one to pair with.
+    expect(
+      await screen.findByRole('button', { name: 'Superset Barbell Bench Press with Barbell Row' }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: /^Superset Barbell Row with/ })).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Superset Barbell Bench Press with Barbell Row' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    // Both exercises say so in the routine; a tap explains what to do.
+    await screen.findByRole('heading', { name: 'Day 1 · A' });
+    expect(apiState.routines[0].days[0].supersets).toEqual([1]);
+    expect(screen.getByRole('button', { name: 'Superset with Barbell Row' })).toBeInTheDocument();
+    const withBench = screen.getByRole('button', { name: 'Superset with Barbell Bench Press' });
+    await user.click(withBench);
+    expect(withBench).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByText(
+        /Do a set of Barbell Bench Press, then go straight to a set of Barbell Row without resting/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Superset with Barbell Back Squat/ })).toBeNull();
+
+    // And when logging the day.
+    await router.navigate({ to: '/workouts/new', search: { routineDayId: routine.days[0].id } });
+    const exercise2 = await screen.findByRole('group', { name: 'Exercise 2' });
+    expect(
+      within(exercise2).getByRole('button', { name: 'Superset with Barbell Row' }),
+    ).toBeInTheDocument();
+    const exercise1 = screen.getByRole('group', { name: 'Exercise 1' });
+    expect(within(exercise1).queryByRole('button', { name: /^Superset with/ })).toBeNull();
+  });
+
   it('switches the active routine and deletes one', async () => {
     const me = signedInAs();
     const { bench, squat } = seedCatalog();

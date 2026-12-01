@@ -4,10 +4,12 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -31,6 +33,18 @@ export class RoutineDayDto implements RoutineDayInput {
   @ArrayMaxSize(30)
   @IsUUID('all', { each: true })
   exerciseIds!: string[];
+
+  @ApiPropertyOptional({
+    type: [Number],
+    example: [5],
+    description: 'Positions in exerciseIds done as a superset with the next exercise',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(29)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  supersets?: number[];
 
   @ApiPropertyOptional({
     type: [String],

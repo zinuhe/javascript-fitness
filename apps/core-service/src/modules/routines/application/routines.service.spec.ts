@@ -10,8 +10,22 @@ const routine: Routine = {
   createdAt: '2026-10-01T00:00:00.000Z',
   updatedAt: '2026-10-01T00:00:00.000Z',
   days: [
-    { id: 'd-1', position: 0, name: 'Push', exerciseIds: ['ex-1'], warmupExerciseIds: [] },
-    { id: 'd-2', position: 1, name: 'Pull', exerciseIds: ['ex-2'], warmupExerciseIds: [] },
+    {
+      id: 'd-1',
+      position: 0,
+      name: 'Push',
+      exerciseIds: ['ex-1'],
+      supersets: [],
+      warmupExerciseIds: [],
+    },
+    {
+      id: 'd-2',
+      position: 1,
+      name: 'Pull',
+      exerciseIds: ['ex-2'],
+      supersets: [],
+      warmupExerciseIds: [],
+    },
   ],
 };
 
@@ -86,6 +100,36 @@ describe('RoutinesService.create', () => {
       httpStatus: 422,
       code: 'routine.invalid_warmup',
       errors: { exerciseId: ['wu-1', 'ex-1'] },
+    });
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('RoutinesService supersets', () => {
+  it('keeps the supersets of each day', async () => {
+    const input = {
+      name: 'Full body',
+      days: [{ exerciseIds: ['ex-1', 'ex-2', 'ex-3'], supersets: [1] }],
+    };
+
+    await service.create('user-1', input);
+
+    expect(repo.create).toHaveBeenCalledWith('user-1', input, true);
+  });
+
+  it('rejects a superset on the last exercise of a day, which has no next one (422)', async () => {
+    await expect(
+      service.create('user-1', {
+        name: 'Full body',
+        days: [
+          { exerciseIds: ['ex-1', 'ex-2'], supersets: [0] },
+          { exerciseIds: ['ex-1', 'ex-2'], supersets: [1] },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      httpStatus: 422,
+      code: 'routine.invalid_superset',
+      errors: { supersets: ['day 2: 1'] },
     });
     expect(repo.create).not.toHaveBeenCalled();
   });

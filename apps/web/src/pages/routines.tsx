@@ -23,6 +23,8 @@ import {
   trainingExercises,
   warmupExercises,
 } from '../components/ui';
+import { SupersetIcon } from '../components/icons';
+import { SupersetNote, supersetPairs } from '../components/superset';
 
 /** Routines changed: every routine query, including "next day", is stale. */
 const refreshRoutines = (queryClient: ReturnType<typeof useQueryClient>) =>
@@ -149,13 +151,24 @@ export function RoutineDetailPage() {
         <article key={day.id} className="card stack-tight">
           <h2>{dayLabel(day)}</h2>
           <ol className="exercise-list">
-            {day.exerciseIds.map((exerciseId, index) => (
-              <li key={`${exerciseId}-${index}`}>
-                <Link to="/exercises/$exerciseId" params={{ exerciseId }}>
-                  {names.get(exerciseId) ?? 'Unknown exercise'}
-                </Link>
-              </li>
-            ))}
+            {day.exerciseIds.map((exerciseId, index) => {
+              const pair = supersetPairs(day).get(exerciseId);
+              const name = (id: string) => names.get(id) ?? 'Unknown exercise';
+              return (
+                <li key={`${exerciseId}-${index}`}>
+                  <Link to="/exercises/$exerciseId" params={{ exerciseId }}>
+                    {names.get(exerciseId) ?? 'Unknown exercise'}
+                  </Link>
+                  {pair && (
+                    <SupersetNote
+                      partner={name(pair[0] === exerciseId ? pair[1] : pair[0])}
+                      first={name(pair[0])}
+                      second={name(pair[1])}
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ol>
           {day.warmupExerciseIds.length > 0 && (
             <p className="muted">
@@ -184,6 +197,8 @@ interface DayDraft {
   id?: string;
   name: string;
   exerciseIds: string[];
+  /** Per exercise: done as a superset with the next one. */
+  supersets: boolean[];
   warmupExerciseIds: string[];
 }
 
@@ -192,6 +207,7 @@ const emptyDay = (): DayDraft => ({
   key: nextKey++,
   name: '',
   exerciseIds: [],
+  supersets: [],
   warmupExerciseIds: [],
 });
 
@@ -255,6 +271,7 @@ export function EditRoutinePage() {
           id: day.id,
           name: day.name ?? '',
           exerciseIds: [...day.exerciseIds],
+          supersets: day.exerciseIds.map((_, index) => day.supersets.includes(index)),
           warmupExerciseIds: [...day.warmupExerciseIds],
         }))
       }
@@ -266,11 +283,13 @@ export function EditRoutinePage() {
 
 /**
  * A day's exercises, or its warm-up: in order, each one movable and removable, and a picker
- * that adds one at the end.
+ * that adds one at the end. With `supersets`, each exercise but the last can be joined to the
+ * next one (a superset); the flag moves with its exercise.
  */
 function DayExerciseList({
   ids,
   onChange,
+  supersets,
   names,
   options,
   listLabel,
@@ -279,7 +298,8 @@ function DayExerciseList({
   empty,
 }: {
   ids: string[];
-  onChange: (ids: string[]) => void;
+  onChange: (ids: string[], supersets: boolean[]) => void;
+  supersets?: boolean[];
   names: Map<string, string>;
   options: Exercise[];
   listLabel: string;
@@ -287,6 +307,8 @@ function DayExerciseList({
   addPrompt: string;
   empty: string;
 }) {
+  const flags = ids.map((_, index) => supersets?.[index] ?? false);
+  const linked = (index: number) => index < ids.length - 1 && flags[index];
   return (
     <>
       {ids.length === 0 ? (
@@ -296,14 +318,41 @@ function DayExerciseList({
           {ids.map((exerciseId, index) => {
             const exerciseName = names.get(exerciseId) ?? 'Unknown exercise';
             return (
-              <li key={`${exerciseId}-${index}`}>
+              <li
+                key={`${exerciseId}-${index}`}
+                className={
+                  [
+                    linked(index) && 'superset-first',
+                    index > 0 && linked(index - 1) && 'superset-second',
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
+              >
                 <span className="edit-list-name">{exerciseName}</span>
+                {supersets && index < ids.length - 1 && (
+                  <button
+                    type="button"
+                    className="icon-button superset-toggle"
+                    aria-pressed={flags[index]}
+                    aria-label={`Superset ${exerciseName} with ${names.get(ids[index + 1]) ?? 'the next exercise'}`}
+                    title="Superset with the next exercise"
+                    onClick={() =>
+                      onChange(
+                        ids,
+                        flags.map((flag, i) => (i === index ? !flag : flag)),
+                      )
+                    }
+                  >
+                    <SupersetIcon />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-button"
                   aria-label={`Move ${exerciseName} up`}
                   disabled={index === 0}
-                  onClick={() => onChange(move(ids, index, -1))}
+                  onClick={() => onChange(move(ids, index, -1), move(flags, index, -1))}
                 >
                   ↑
                 </button>
@@ -312,7 +361,7 @@ function DayExerciseList({
                   className="icon-button"
                   aria-label={`Move ${exerciseName} down`}
                   disabled={index === ids.length - 1}
-                  onClick={() => onChange(move(ids, index, 1))}
+                  onClick={() => onChange(move(ids, index, 1), move(flags, index, 1))}
                 >
                   ↓
                 </button>
@@ -320,7 +369,12 @@ function DayExerciseList({
                   type="button"
                   className="icon-button"
                   aria-label={`Remove ${exerciseName}`}
-                  onClick={() => onChange(ids.filter((_, i) => i !== index))}
+                  onClick={() =>
+                    onChange(
+                      ids.filter((_, i) => i !== index),
+                      flags.filter((_, i) => i !== index),
+                    )
+                  }
                 >
                   ✕
                 </button>
@@ -335,7 +389,7 @@ function DayExerciseList({
         aria-label={addLabel}
         value=""
         onChange={(e) => {
-          if (e.target.value) onChange([...ids, e.target.value]);
+          if (e.target.value) onChange([...ids, e.target.value], [...flags, false]);
         }}
       >
         <option value="">{addPrompt}</option>
@@ -392,6 +446,10 @@ function RoutineForm({
         ...(day.id ? { id: day.id } : {}),
         ...(day.name.trim() ? { name: day.name.trim() } : {}),
         exerciseIds: day.exerciseIds,
+        // The last exercise has no next one to pair with.
+        supersets: day.supersets.flatMap((flag, index) =>
+          flag && index < day.exerciseIds.length - 1 ? [index] : [],
+        ),
         warmupExerciseIds: day.warmupExerciseIds,
       })),
     });
@@ -491,7 +549,10 @@ function RoutineForm({
 
           <DayExerciseList
             ids={day.exerciseIds}
-            onChange={(exerciseIds) => updateDay(day.key, (d) => ({ ...d, exerciseIds }))}
+            supersets={day.supersets}
+            onChange={(exerciseIds, supersets) =>
+              updateDay(day.key, (d) => ({ ...d, exerciseIds, supersets }))
+            }
             names={names}
             options={training}
             listLabel={`Exercises of day ${dayIndex + 1}`}

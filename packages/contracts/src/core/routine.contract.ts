@@ -8,6 +8,11 @@ export interface RoutineDay {
   position: number;
   name?: string;
   exerciseIds: string[];
+  /**
+   * Supersets: positions in `exerciseIds` of exercises done back to back with the next one,
+   * without resting between them ([5] pairs the sixth and seventh exercises).
+   */
+  supersets: number[];
   /** Warm-up exercises to do first, in order; a guide, never logged. */
   warmupExerciseIds: string[];
 }
@@ -27,6 +32,8 @@ export interface RoutineDayInput {
   id?: string;
   name?: string;
   exerciseIds: string[];
+  /** Positions in `exerciseIds` done as a superset with the next exercise; none when omitted. */
+  supersets?: number[];
   /** Warm-up exercises (only those marked `warmup`), in order; none when omitted. */
   warmupExerciseIds?: string[];
 }

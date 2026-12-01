@@ -8,7 +8,10 @@ const routineInclude = {
   days: {
     orderBy: { position: 'asc' },
     include: {
-      exercises: { orderBy: { position: 'asc' }, select: { exerciseId: true } },
+      exercises: {
+        orderBy: { position: 'asc' },
+        select: { exerciseId: true, supersetWithNext: true },
+      },
       warmups: { orderBy: { position: 'asc' }, select: { exerciseId: true } },
     },
   },
@@ -18,7 +21,11 @@ type RoutineWithDays = Prisma.RoutineGetPayload<{ include: typeof routineInclude
 
 /** Nested-create payload for a day's exercises, in the order given. */
 const dayExercisesCreate = (day: RoutineDayInput) => ({
-  create: day.exerciseIds.map((exerciseId, position) => ({ exerciseId, position })),
+  create: day.exerciseIds.map((exerciseId, position) => ({
+    exerciseId,
+    position,
+    supersetWithNext: (day.supersets ?? []).includes(position),
+  })),
 });
 
 /** Nested-create payload for a day's warm-up, in the order given. */
@@ -181,6 +188,7 @@ export class PrismaRoutineRepository implements RoutineRepository {
         position: day.position,
         name: day.name ?? undefined,
         exerciseIds: day.exercises.map((e) => e.exerciseId),
+        supersets: day.exercises.flatMap((e, position) => (e.supersetWithNext ? [position] : [])),
         warmupExerciseIds: day.warmups.map((e) => e.exerciseId),
       })),
     };

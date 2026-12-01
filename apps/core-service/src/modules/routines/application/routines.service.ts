@@ -72,8 +72,23 @@ export class RoutinesService {
     return { routine, day: nextRoutineDay(routine.days, lastDayId) };
   }
 
-  /** Every exercise exists, and warm-up exercises are in days' warm-ups and only there. */
+  /**
+   * Every exercise exists, warm-up exercises are in days' warm-ups and only there, and each
+   * superset joins an exercise to a next one.
+   */
   private async assertExercises(input: CreateRoutineRequest): Promise<void> {
+    const badSupersets = input.days.flatMap((day, index) =>
+      (day.supersets ?? [])
+        .filter((position) => position >= day.exerciseIds.length - 1)
+        .map((position) => `day ${index + 1}: ${position}`),
+    );
+    if (badSupersets.length > 0) {
+      throw new ValidationError(
+        'A superset joins an exercise to the next one: the last exercise of a day has none',
+        'routine.invalid_superset',
+        { supersets: badSupersets },
+      );
+    }
     const exercises = input.days.flatMap((day) => day.exerciseIds);
     const warmups = input.days.flatMap((day) => day.warmupExerciseIds ?? []);
     const missing = await this.routines.findMissingExerciseIds([...exercises, ...warmups]);

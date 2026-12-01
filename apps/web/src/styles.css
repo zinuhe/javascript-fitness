@@ -1149,6 +1149,49 @@ fieldset {
   color: var(--muted);
 }
 
+/* Supersets: "⛓ Superset with …", tapped open into how to do one. */
+.superset-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.superset-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.superset-help {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.exercise-list .superset-note {
+  margin-top: 4px;
+}
+/* Routine editor: the link button, lit when on, and a bar joining the pair. */
+.superset-toggle {
+  color: var(--muted);
+}
+.superset-toggle[aria-pressed='true'] {
+  color: var(--accent);
+}
+.edit-list li.superset-first,
+.edit-list li.superset-second {
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-left: 8px;
+}
+
 /* Sets as rows under one line of column titles: number, reps, weight, remove. Narrower
    −/+ buttons than elsewhere, so a 5-digit weight still fits next to the reps on a phone. */
 .set-labels,

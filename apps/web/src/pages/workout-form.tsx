@@ -29,6 +29,7 @@ import {
 import { BarWord, DumbbellSum, Handles } from '../components/bar';
 import { ExercisePreview } from '../components/exercise-images';
 import { ChevronDownIcon } from '../components/icons';
+import { SupersetNote, supersetPairs } from '../components/superset';
 import {
   ErrorMessage,
   dayLabel,
@@ -580,6 +581,9 @@ function WorkoutForm({
   const selected = routines
     .flatMap((routine) => routine.days.map((day) => ({ routine, day })))
     .find(({ day }) => day.id === routineDayId);
+  // The routine day's supersets: each exercise's partner, shown when both are in the form.
+  const pairs = selected ? supersetPairs(selected.day) : new Map<string, [string, string]>();
+  const exerciseName = (id: string) => catalog.items.find((e) => e.id === id)?.name ?? '';
   // Date, notes and routine day: one line for a routine day's workout (they're set already,
   // and the exercises come first on a phone); tapping it shows the fields.
   const [showDetails, setShowDetails] = useState(!selected);
@@ -869,6 +873,21 @@ function WorkoutForm({
               </option>
             ))}
           </select>
+          {(() => {
+            const pair = pairs.get(entry.exerciseId);
+            const partner = pair && (pair[0] === entry.exerciseId ? pair[1] : pair[0]);
+            return (
+              pair &&
+              partner &&
+              entries.some((e) => e.exerciseId === partner) && (
+                <SupersetNote
+                  partner={exerciseName(partner)}
+                  first={exerciseName(pair[0])}
+                  second={exerciseName(pair[1])}
+                />
+              )
+            );
+          })()}
           {equipmentOf(entry.exerciseId).length > 1 && (
             <div
               className="segmented"

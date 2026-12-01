@@ -205,6 +205,8 @@ model RoutineDayExercise {
   dayId      String @db.Uuid
   exerciseId String @db.Uuid
   position   Int
+  // Done back to back with the next exercise of the day, without resting (a superset).
+  supersetWithNext Boolean @default(false)
 
   day      RoutineDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
   exercise Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Restrict)

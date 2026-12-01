@@ -131,6 +131,7 @@ export function seedRoutine(userId: string, input: CreateRoutineRequest): Routin
       position,
       name: day.name,
       exerciseIds: [...day.exerciseIds],
+      supersets: [...(day.supersets ?? [])],
       warmupExerciseIds: [...(day.warmupExerciseIds ?? [])],
     })),
   };
@@ -762,6 +763,7 @@ export const handlers = [
       position,
       name: day.name,
       exerciseIds: [...day.exerciseIds],
+      supersets: [...(day.supersets ?? [])],
       warmupExerciseIds: [...(day.warmupExerciseIds ?? [])],
     }));
     logActivity(user.id, 'routine.update', `Edited routine ${routine.name}`);

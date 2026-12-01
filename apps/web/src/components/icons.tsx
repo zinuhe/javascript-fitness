@@ -70,6 +70,15 @@ export const ChevronDownIcon = () => (
   </svg>
 );
 
+/** Two chain links: exercises done as a superset. */
+export const SupersetIcon = ({ size = 18 }: { size?: number | string }) => (
+  <svg {...base} width={size} height={size}>
+    <path d="M9 15l6-6" />
+    <path d="M11 6l.46-.54a5 5 0 0 1 7.08 7.08L18 13" />
+    <path d="M13 18l-.4.53a5.07 5.07 0 0 1-7.12 0 4.97 4.97 0 0 1 0-7.07L6 11" />
+  </svg>
+);
+
 /** A pencil: edit. Small enough to sit next to each exercise. */
 export const PencilIcon = () => (
   <svg {...base} width={18} height={18}>
