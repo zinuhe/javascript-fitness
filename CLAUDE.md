@@ -6,7 +6,23 @@ See `README.md` for architecture, scripts and how to run it.
 ## Deploy
 
 This site is published on a Raspberry Pi 5 with Docker (`docker/docker-compose.yml`).
-README "Deploying to the Raspberry Pi" has the details.
+What one `deploy-pi` run does, configured in the git-ignored `.deploy.env`:
+
+1. `PRE_DEPLOY` on the Mac: `scripts/bump-version.sh` bumps `VERSION` (shown in the app's top
+   bar; each part 0–99, carrying over).
+2. rsync of the working tree to the Pi. Paths in `.deployignore` (the Pi's `.env`, build
+   output, local settings) are never uploaded nor deleted there.
+3. `docker compose build` on the Mac, then `docker save | ssh docker load` for the images whose
+   content differs from the Pi's.
+4. `docker compose up -d --no-build` on the Pi: only changed containers are recreated; Prisma
+   migrations run in each service's entrypoint.
+5. `POST_DEPLOY` on the Pi: `scripts/wait-healthy.sh` waits until the web app and every backend
+   `/health` answer, and fails with their logs otherwise.
+
+Steps 4–5 run on the Pi as their own process (`~/.deploy-pi/fitness.log` there). A new deploy
+refuses to start while the previous one is still finishing. It needs Docker Desktop running on
+the Mac, SSH key access to the Pi, and the same network (or Tailscale) until the images are
+sent.
 
 - **The only way to deploy is `deploy-pi` from the repo root on the Mac.** It bumps
   `VERSION`, rsyncs the working tree, builds the images on the Mac (`BUILD_ON="mac"`), sends

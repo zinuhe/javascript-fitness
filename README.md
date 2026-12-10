@@ -1,221 +1,175 @@
-# Fitness — Gym Exercise Tracker
+<div align="center">
 
-Microservices backend for logging and tracking gym workouts.
-**Node.js + TypeScript · NestJS · Prisma · PostgreSQL · Docker.**
+<img src="apps/web/public/favicon.svg" alt="" width="96">
 
-> Status: in use. Workouts, exercise catalog, rotating routines with pre-filled sets, kg/lb,
-> and an iPhone-first web app (`apps/web`, installable from Safari) served from a Raspberry Pi.
+# Fitness
 
-**Frontend: React 19 · TanStack Router · TanStack Query · Vite · Nginx.**
+**A self-hosted gym tracker built for the phone: log workouts in seconds, follow a rotating
+routine, and see each exercise's progress, with the bar and plates worked out for you.**
 
-## Architecture
+[![CI](https://github.com/zinuhe/javascript-fitness/actions/workflows/ci.yml/badge.svg)](https://github.com/zinuhe/javascript-fitness/actions/workflows/ci.yml)
+![Node 24](https://img.shields.io/badge/node-24-5FA04E?logo=nodedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+</div>
+
+A NestJS microservices backend and a React web app, installable on an iPhone from Safari, that
+run on a Raspberry Pi at home. Weights are stored in kilograms and shown in kg or lb, whichever
+each user prefers.
+
+## Highlights
+
+- **Made for the gym floor.** Large steppers, a numeric keypad, one row per set and a tap that
+  selects the whole number; the next routine day opens pre-filled with your last sets.
+- **Rotating routines.** Days repeat in order (A, B, A, B…), each with its own warm-up and
+  supersets explained in place. Switch routines at any time: each one resumes where you left it.
+- **Plates, bar and handles.** Type the plates; the bar (barbell) or one handle per dumbbell
+  (adjustable dumbbells) is added for you, and every weight shows its parts in both units.
+- **Progress per exercise.** Estimated one-rep max (Epley) over time, heaviest set, volume and a
+  session table, filtered by the equipment used.
+- **Catalog with pictures.** Exercises carry their muscles (drawn on a body map), one or more
+  pieces of equipment and up to two photos, resized in the browser before upload.
+- **Clean backend.** Hexagonal services, one database per service, RFC 7807 errors, JWT with
+  rotating refresh tokens, and about 280 tests, end-to-end ones included, on every push.
+
+## Screenshots
+
+| Log a routine day                                                                                                                                  | A logged workout                                                                                                                          | Progress of an exercise                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| <img src="docs/images/log-workout.png" alt="The workout form: one row per set, the bar added to the plates, and a superset explained" width="260"> | <img src="docs/images/workout.png" alt="A logged workout: each set's plates and the total with the bar, in pounds and kilos" width="260"> | <img src="docs/images/progress.png" alt="An exercise's progress: best estimated 1RM, heaviest set, the 1RM chart and one row per session" width="260"> |
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[iPhone / browser<br/>installable web app] --> B[web · Nginx<br/>React SPA + /api proxy]
+    B --> C[gateway<br/>JWT · rate limit · CORS]
+    C --> D[auth-service<br/>users, tokens, profile]
+    C --> E[core-service<br/>exercises, workouts,<br/>routines, progress]
+    D --> F[(auth_db)]
+    E --> G[(core_db)]
 ```
-Browser ──▶ web (Nginx) ──▶ API Gateway ──▶ auth-service ──▶ Postgres (auth_db)
-            SPA + /api       (JWT,          core-service ──▶ Postgres (core_db)
-            proxy         rate-limit,
-                             CORS)
-```
 
-- **Monorepo** with pnpm workspaces + Turborepo.
-- **2 microservices + gateway**, communicating over **synchronous REST** through the gateway.
-- **Hexagonal architecture** (ports & adapters) inside each service: business logic depends
-  on **Repository interfaces**, and Prisma lives only in the `infrastructure` adapters →
-  swapping the data source never touches the domain.
-- **One database per service** (`auth_db`, `core_db`) on a single Postgres container.
+- **Monorepo** with pnpm workspaces and Turborepo: `apps/gateway`, `apps/auth-service`,
+  `apps/core-service`, `apps/web`, plus shared `packages/contracts` (API types),
+  `packages/common` (errors, logging, correlation ids) and `packages/config` (env validation
+  with Zod).
+- **Hexagonal services.** Business logic depends on repository interfaces; Prisma lives only in
+  the infrastructure adapters.
+- **One database per service** (`auth_db`, `core_db`) in a single Postgres container. Prisma
+  migrations run when each container starts.
+- **Only the web container is published.** The API is served under `/api` through it; the
+  gateway and Postgres stay inside the compose network.
+- **Frontend:** React 19, TanStack Router and Query, Vite, served by Nginx. Mobile-first, with
+  safe areas, 16 px inputs and 44 px touch targets.
 
-### Structure
+## Quick start
 
-| Path                 | Description                                                |
-| -------------------- | ---------------------------------------------------------- |
-| `apps/gateway`       | API Gateway / BFF — the only public entry point            |
-| `apps/auth-service`  | Authentication and users (JWT access + refresh, argon2)    |
-| `apps/core-service`  | Exercises, workouts, sets and progress                     |
-| `apps/web`           | Frontend SPA (React + TanStack), served by Nginx           |
-| `packages/contracts` | Shared API types/interfaces (framework-agnostic)           |
-| `packages/common`    | Domain errors, problem+json filter, correlation-id, logger |
-| `packages/config`    | Base tsconfig and environment validation (Zod)             |
-| `docker/`            | `docker-compose` for dev and prod-like                     |
-
-## Prerequisites
-
-- **Node.js ≥ 20** (24 recommended; see `.nvmrc`).
-- **pnpm** — enable it with `corepack enable`.
-- **Docker Desktop** — for Postgres and the containers.
-
-## Getting started (development)
+You need Node 24 (`.nvmrc`), pnpm (`corepack enable`) and Docker.
 
 ```bash
-corepack enable
-pnpm install
-cp .env.example .env          # adjust secrets
-pnpm build                    # compile the shared packages
-pnpm docker:dev               # start postgres + services with hot-reload
-```
-
-- Frontend: http://localhost:5173 (Vite, hot-reload) · `pnpm docker:up` serves it on :8080
-- Gateway: http://localhost:3000 · aggregated Swagger at `/docs`
-- auth-service: http://localhost:3001 · core-service: http://localhost:3002
-
-Prisma migrations are applied automatically when each container starts (entrypoint). To
-seed the exercise catalog: `pnpm --filter @fitness/core-service prisma:seed`.
-
-### Prod-like stack
-
-`pnpm docker:up` builds and starts everything (Postgres, the three services and the
-frontend). Open http://localhost:8080; only the frontend (:8080) is published — the API is
-served under `/api` through it, and the gateway and Postgres are reachable only inside the
-compose network (use `docker compose exec` to get at them). The database starts empty —
-seed the catalog once from inside the container:
-
-```bash
+git clone https://github.com/zinuhe/javascript-fitness.git
+cd javascript-fitness
+corepack enable && pnpm install
+cp .env.example .env                # then set your own secrets
+pnpm docker:up                      # Postgres, the three services and the web app
 docker compose --env-file .env -f docker/docker-compose.yml exec core-service node prisma/seed.cjs
 ```
 
-The images install dependencies from the lockfile and the `package.json` files only, so a
-code-only change reuses the cached install and just recompiles. When you add a workspace
-package, add its `package.json` to the `manifests` stage of `docker/Dockerfile` (and to
-`apps/web/Dockerfile` if the frontend depends on it).
+Open http://localhost:8080, create an account and start from the seeded exercise catalog.
 
-### Development without Docker (hybrid)
-
-If you prefer to run only Postgres in Docker and the services on the host:
+## Development
 
 ```bash
-docker compose --env-file .env -f docker/docker-compose.dev.yml up postgres -d
-pnpm --filter @fitness/auth-service exec prisma migrate deploy
-pnpm --filter @fitness/core-service exec prisma migrate deploy
-pnpm --filter @fitness/core-service prisma:seed   # optional
+pnpm docker:dev     # everything with hot reload: web on :5173, gateway on :3000 (Swagger at /docs)
+pnpm dev            # or run the apps on the host, with only Postgres in Docker
 ```
 
-## Running the services
+| Command          | What it does                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `pnpm build`     | Build every package and app                                                        |
+| `pnpm lint`      | ESLint across the workspace                                                        |
+| `pnpm typecheck` | Type-check everything                                                              |
+| `pnpm test`      | Unit tests: Jest for the services, Vitest with Testing Library and MSW for the web |
+| `pnpm test:e2e`  | End-to-end tests for auth and core against a throwaway Postgres (Testcontainers)   |
 
-### All at once
+CI runs lint, typecheck, unit and end-to-end tests, the build and the four Docker images on
+every push. Commits follow Conventional Commits, checked by commitlint.
+
+## Configuration
+
+Settings come from `.env` (see [`.env.example`](.env.example)), validated at startup:
+
+| Variable                                  | Meaning                                                        |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`      | Database credentials                                           |
+| `AUTH_DATABASE_URL`, `CORE_DATABASE_URL`  | Each service's database                                        |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Token signing secrets: set long random values                  |
+| `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`       | Token lifetimes in seconds (15 minutes and 14 days by default) |
+| `CORS_ORIGINS`                            | Origins allowed to call the gateway in development             |
+| `LOG_LEVEL`                               | `debug`, `info`, `warn` or `error`                             |
+
+<details>
+<summary><b>API endpoints</b> (through the gateway, under <code>/api</code>)</summary>
+
+| Method           | Path                                             | Description                                     |
+| ---------------- | ------------------------------------------------ | ----------------------------------------------- |
+| POST             | `/auth/register`, `/auth/login`, `/auth/refresh` | Sign up, sign in, rotate tokens                 |
+| GET, PATCH       | `/auth/me`                                       | Profile: name, kg or lb, bar and handle weights |
+| GET, POST        | `/exercises`                                     | Exercise catalog                                |
+| GET, POST        | `/workouts`                                      | Workouts (`?from=` and `?to=` for a date range) |
+| GET, PUT, DELETE | `/workouts/:id`                                  | One workout                                     |
+| GET              | `/workouts/progress/:exerciseId`                 | Progress of an exercise (`?equipment=`)         |
+| GET              | `/workouts/last-sets?exerciseIds=…`              | Last sets per exercise and equipment            |
+| GET, POST        | `/routines`                                      | Routines                                        |
+| GET, PUT, DELETE | `/routines/:id`                                  | One routine                                     |
+| POST             | `/routines/:id/activate`                         | Follow this routine                             |
+| GET              | `/routines/next`                                 | The next day of the active routine              |
+
+Every service also answers `GET /health` (and `/ready`, which checks its database) without a
+token. Errors are `application/problem+json` with a correlation id.
+
+</details>
+
+## Deploying to a Raspberry Pi
+
+The app runs on a Raspberry Pi 5 with `docker/docker-compose.yml`. Images are built on a Mac
+(same arm64 architecture) and only the ones that changed are sent over SSH, since building on
+the Pi's microSD is far too slow:
 
 ```bash
-pnpm build   # first time / after changing shared packages
-pnpm dev     # starts gateway + auth + core + web together (Turborepo, watch)
+deploy-pi --dry-run   # what would change on the Pi
+deploy-pi             # bump VERSION, sync, build, send the changed images, restart, wait until healthy
+deploy-pi --status    # how the last deploy went
 ```
 
-### Individually (one per terminal)
+`deploy-pi` reads its settings from the git-ignored `.deploy.env`. Back up both databases
+(`pg_dump` from the `postgres` container) before a deploy that adds a migration.
 
-There is a script per service in the root `package.json`:
+## Troubleshooting
 
-| Service      | Dev (watch)        | Built (`node dist/main.js`) |
-| ------------ | ------------------ | --------------------------- |
-| gateway      | `pnpm dev:gateway` | `pnpm start:gateway`        |
-| auth-service | `pnpm dev:auth`    | `pnpm start:auth`           |
-| core-service | `pnpm dev:core`    | `pnpm start:core`           |
-| web          | `pnpm dev:web`     | — (static build on Nginx)   |
+<details>
+<summary><b>Common problems and their fixes</b></summary>
 
-The `dev:*` scripts recompile on change. The `start:*` scripts run the compiled output
-(run `pnpm build` first) and are the most stable for just poking at the API.
+- **The app opens but the catalog is empty:** the database starts empty; run the seed command
+  of the quick start once.
+- **A service keeps restarting:** check `docker compose logs core-service` (or `auth-service`).
+  A missing or invalid `.env` value is reported at startup by name.
+- **Signed out after a while:** the access token lasts 15 minutes and is renewed with the
+  refresh token; a refresh token that was already used (or older than `JWT_REFRESH_TTL`) signs
+  you out by design.
+- **`pnpm test:e2e` fails at once:** Docker must be running; Testcontainers starts its own
+  Postgres.
+- **Port 8080 already in use:** stop whatever uses it, or change the published port in
+  `docker/docker-compose.yml`.
 
-## Health / heartbeat endpoints
-
-Each service exposes **unauthenticated** health endpoints (no gateway, no JWT):
-
-| Service      | Liveness                           | Readiness (checks the DB)         |
-| ------------ | ---------------------------------- | --------------------------------- |
-| gateway      | `GET http://localhost:3000/health` | —                                 |
-| auth-service | `GET http://localhost:3001/health` | `GET http://localhost:3001/ready` |
-| core-service | `GET http://localhost:3002/health` | `GET http://localhost:3002/ready` |
-
-`GET /health` returns `{"status":"ok",...}` — ideal for a Postman ping or a container
-healthcheck.
-
-## Main endpoints (through the gateway, `/api` prefix)
-
-| Method         | Path                                    | Auth | Description                                  |
-| -------------- | --------------------------------------- | ---- | -------------------------------------------- |
-| POST           | `/api/auth/register`                    | —    | Register + tokens                            |
-| POST           | `/api/auth/login`                       | —    | Login                                        |
-| POST           | `/api/auth/refresh`                     | —    | Rotate refresh token                         |
-| GET            | `/api/auth/me`                          | JWT  | User profile                                 |
-| PATCH          | `/api/auth/me`                          | JWT  | Update name / weight unit (kg or lb)         |
-| GET/POST       | `/api/exercises`                        | JWT  | Exercise catalog (CRUD)                      |
-| GET/POST       | `/api/workouts`                         | JWT  | User workouts                                |
-| GET/PUT/DELETE | `/api/workouts/:id`                     | JWT  | One workout (PUT replaces it)                |
-| GET            | `/api/workouts/progress/:id`            | JWT  | Per-exercise progress (`?equipment=` filter) |
-| GET            | `/api/workouts/last-sets?exerciseIds=…` | JWT  | Last sets per exercise and equipment         |
-| GET/POST       | `/api/routines`                         | JWT  | Routines (rotating day splits)               |
-| GET/PUT/DELETE | `/api/routines/:id`                     | JWT  | One routine (PUT keeps day ids)              |
-| POST           | `/api/routines/:id/activate`            | JWT  | Make it the active routine                   |
-| GET            | `/api/routines/next`                    | JWT  | Next day of the active routine (204 if none) |
-
-### Quick smoke test
-
-```bash
-# Register
-curl -s localhost:3000/api/auth/register -H 'content-type: application/json' \
-  -d '{"email":"a@b.com","password":"S3curePass","displayName":"Alex"}'
-# Use the returned accessToken:
-TOKEN=... ; curl -s localhost:3000/api/auth/me -H "authorization: Bearer $TOKEN"
-```
-
-## Scripts
-
-| Command           | Action                                            |
-| ----------------- | ------------------------------------------------- |
-| `pnpm build`      | Build every package/app (Turborepo)               |
-| `pnpm dev`        | Development mode (watch)                          |
-| `pnpm lint`       | ESLint across the workspace                       |
-| `pnpm typecheck`  | Type-check                                        |
-| `pnpm test`       | Tests (Jest for services, Vitest for web)         |
-| `pnpm test:e2e`   | End-to-end tests for auth and core (needs Docker) |
-| `pnpm docker:dev` | Dockerized development environment                |
-
-### End-to-end tests
-
-`pnpm test:e2e` runs `apps/auth-service/test` and `apps/core-service/test`. Each run starts a
-throwaway Postgres 17 with Testcontainers, applies the real Prisma migrations and drives the
-whole Nest app over HTTP with supertest (same validation and error handling as `main.ts`,
-via `src/app.setup.ts`). Only Docker is required; nothing touches your dev database. CI runs
-them on every push.
-
-## Deploying to the Raspberry Pi
-
-The app runs on a Raspberry Pi 5 with the prod-like compose file. **There is one way to
-deploy: `deploy-pi` from the Mac**, at the repo root. Nothing is built on the Pi (its
-microSD is far too slow for it); images are built on the Mac (same arm64 architecture) and
-only the ones that changed are sent over SSH.
-
-```bash
-deploy-pi --dry-run   # what would change on the Pi, without touching it
-deploy-pi             # deploy
-deploy-pi --status    # how the last deploy is going / how it ended, on the Pi
-```
-
-What one `deploy-pi` run does, configured in the git-ignored `.deploy.env`:
-
-1. `PRE_DEPLOY` on the Mac: `scripts/bump-version.sh` bumps `VERSION` (shown in the app's
-   top bar; each part 0–99, carrying over). Commit the new `VERSION` with your change.
-2. rsync of the working tree to the Pi (uncommitted changes included). Paths in
-   `.deployignore` (the Pi's `.env`, build output, local settings) are never uploaded nor
-   deleted there.
-3. `docker compose build` on the Mac (`BUILD_ON="mac"`), then `docker save | ssh docker load`
-   for the images whose content differs from the Pi's.
-4. `docker compose up -d --no-build` on the Pi: only changed containers are recreated;
-   Prisma migrations run in each service's entrypoint.
-5. `POST_DEPLOY` on the Pi: `scripts/wait-healthy.sh` waits until the web app and every
-   backend `/health` answer, and fails with their logs otherwise.
-
-Steps 4–5 run on the Pi as their own process (`~/.deploy-pi/fitness.log` there): the Mac
-only follows the log. Once the images are sent you can close the Mac; the Pi finishes on
-its own and `deploy-pi --status` shows the result later. A new deploy refuses to start while
-the previous one is still finishing.
-
-Requirements: Docker Desktop running on the Mac, SSH key access to the Pi, and the Mac on
-the same network (or Tailscale) until the images are sent. Do not edit files on the Pi: the next deploy overwrites
-them. Back up the database before deploys that add migrations.
-
-## Conventions
-
-- **Commits**: Conventional Commits (validated by commitlint). Scopes: `auth`, `core`,
-  `gateway`, `web`, `contracts`, `common`, `config`, `docker`, `ci`, `repo`.
-- **Errors**: RFC 7807 responses (`application/problem+json`) with a `correlationId`.
-- **Validation**: `class-validator` DTOs + a global `ValidationPipe`.
+</details>
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+[MIT](LICENSE)
