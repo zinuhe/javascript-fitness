@@ -991,6 +991,7 @@ fieldset.card > legend {
 /* The volume chart, in its own colour so it is not mistaken for the 1RM one above it. */
 .chart.chart-volume {
   --chart-color: var(--chart-volume);
+  margin-top: 12px;
 }
 .chart svg {
   display: block;
@@ -1069,6 +1070,28 @@ fieldset.card > legend {
   width: 1.1em;
   height: 1.1em;
   vertical-align: -0.2em;
+}
+/* "━ Strength · estimated 1RM" over a one-line explanation. */
+.chart-title {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  margin-bottom: 6px;
+}
+.chart-swatch {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--chart-color);
+}
+.chart-title strong {
+  color: var(--chart-color);
+}
+.chart-hint {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 .chart-axis {
   display: flex;

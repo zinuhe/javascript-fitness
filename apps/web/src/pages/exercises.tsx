@@ -464,12 +464,14 @@ const CHART_METRICS = {
   oneRepMax: {
     value: (p: ExerciseProgressPoint) => p.estimatedOneRepMaxKg,
     name: 'Estimated 1RM',
-    axis: 'Est. 1RM',
+    title: 'Strength · estimated 1RM',
+    hint: 'The most you could lift once, from your best set of the day',
   },
   volume: {
     value: (p: ExerciseProgressPoint) => p.totalVolumeKg,
     name: 'Volume',
-    axis: 'Volume (total lifted)',
+    title: 'Total lifted · volume',
+    hint: 'Reps × weight of every set of the day, added up',
   },
 } satisfies Record<ChartMetric, unknown>;
 
@@ -488,7 +490,7 @@ function ProgressChart({
   showEquipment?: boolean;
 }) {
   const unit = useWeightUnit();
-  const { value, name, axis } = CHART_METRICS[metric];
+  const { value, name, title, hint } = CHART_METRICS[metric];
   /** "2416.1 lb (1096 kg)": a session's volume in the user's unit, then the other. */
   const volumeText = (kg: number) => {
     const v = formatTableVolume(kg, unit);
@@ -542,6 +544,12 @@ function ProgressChart({
 
   return (
     <figure className={metric === 'volume' ? 'chart chart-volume' : 'chart'}>
+      {/* What the chart draws, in its line's colour, so the two charts are told apart. */}
+      <div className="chart-title">
+        <span className="chart-swatch" aria-hidden="true" />
+        <strong>{title}</strong>
+        <span className="chart-hint">{hint}</span>
+      </div>
       <div className="chart-plot">
         <svg
           viewBox={`0 0 ${width} ${height}`}
@@ -641,7 +649,6 @@ function ProgressChart({
       </div>
       <figcaption className="chart-axis">
         <span>{formatShortDate(points[0].performedAt)}</span>
-        <span>{axis}</span>
         <span>{formatShortDate(points[points.length - 1].performedAt)}</span>
       </figcaption>
     </figure>

@@ -346,8 +346,10 @@ describe('exercise progress', () => {
     expect(chartTip()).toHaveTextContent('Thu 1 Oct 20261 × 5 reps100 kg (220 lb)');
     await user.unhover(screen.getByRole('button', { name: 'Thu 1 Oct 2026: 1 × 5 — 100 kg' }));
 
-    // A second chart draws each session's volume, the total lifted.
+    // A second chart draws each session's volume, the total lifted; each says what it is.
     expect(screen.getByRole('img', { name: 'Volume from 500 kg to 1050 kg' })).toBeInTheDocument();
+    expect(screen.getByText('Strength · estimated 1RM')).toBeInTheDocument();
+    expect(screen.getByText('Total lifted · volume')).toBeInTheDocument();
     const volumePoint = screen.getByRole('button', {
       name: 'Thu 8 Oct 2026, volume 1050 kg (2315 lb)',
     });
