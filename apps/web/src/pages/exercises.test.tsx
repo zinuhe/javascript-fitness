@@ -344,6 +344,20 @@ describe('exercise progress', () => {
     // A session whose sets were all the same: sets × reps, then the weight.
     await user.hover(screen.getByRole('button', { name: 'Thu 1 Oct 2026: 1 × 5 — 100 kg' }));
     expect(chartTip()).toHaveTextContent('Thu 1 Oct 20261 × 5 reps100 kg (220 lb)');
+    await user.unhover(screen.getByRole('button', { name: 'Thu 1 Oct 2026: 1 × 5 — 100 kg' }));
+
+    // A second chart draws each session's volume, the total lifted.
+    expect(screen.getByRole('img', { name: 'Volume from 500 kg to 1050 kg' })).toBeInTheDocument();
+    const volumePoint = screen.getByRole('button', {
+      name: 'Thu 8 Oct 2026, volume 1050 kg (2315 lb)',
+    });
+    await user.hover(volumePoint);
+    expect(chartTip()).toHaveTextContent('Volume 1050 kg (2315 lb)');
+    expect(
+      within(chartTip())
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['5 reps · 100 kg (220 lb)', '5 reps · 110 kg (243 lb)']);
   });
 });
 

@@ -11,6 +11,7 @@
   --border: #dfe2e7;
   --accent: #2f6fde;
   --accent-text: #ffffff;
+  --chart-volume: #138a5b;
   --danger: #c4322b;
   --danger-bg: #fdecea;
   --radius: 12px;
@@ -44,6 +45,7 @@
     --border: #2c3038;
     --accent: #5b8ef0;
     --accent-text: #0b0d10;
+    --chart-volume: #3cc489;
     --danger: #f0716a;
     --danger-bg: #3a1d1c;
   }
@@ -983,7 +985,12 @@ fieldset.card > legend {
 }
 
 .chart {
+  --chart-color: var(--accent);
   margin: 0;
+}
+/* The volume chart, in its own colour so it is not mistaken for the 1RM one above it. */
+.chart.chart-volume {
+  --chart-color: var(--chart-volume);
 }
 .chart svg {
   display: block;
@@ -993,18 +1000,18 @@ fieldset.card > legend {
 }
 .chart-line {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--chart-color);
   stroke-width: 2.5;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .chart circle {
   fill: var(--surface);
-  stroke: var(--accent);
+  stroke: var(--chart-color);
   stroke-width: 2;
 }
 .chart circle.active {
-  fill: var(--accent);
+  fill: var(--chart-color);
 }
 .chart circle.chart-hit {
   fill: transparent;
@@ -1038,6 +1045,13 @@ fieldset.card > legend {
   display: block;
   font-size: 0.75rem;
   color: var(--muted);
+}
+/* "Volume 2416.1 lb (1096 kg)": what the volume chart draws for the session. */
+.chart-tip-total {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+  color: var(--chart-color);
 }
 .chart-tip-sets {
   display: flex;

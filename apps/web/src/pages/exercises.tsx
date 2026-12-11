@@ -451,37 +451,61 @@ export function ExercisesPage() {
   );
 }
 
-/**
- * Estimated 1RM over time as a small line chart. Pure SVG scaled to its container, so it
- * fits a phone as well as a desktop card; values are also listed in the table below it.
- */
 /** "Dumbbell ×2": what a session was done with. */
 function sessionEquipment(point: ExerciseProgressPoint): string {
   const name = equipmentName(point.equipment ?? '');
   return point.dumbbells ? `${name} ×${point.dumbbells}` : name;
 }
 
-function OneRepMaxChart({
+/** What a progress chart draws: each session's estimated 1RM, or its volume (total lifted). */
+type ChartMetric = 'oneRepMax' | 'volume';
+
+const CHART_METRICS = {
+  oneRepMax: {
+    value: (p: ExerciseProgressPoint) => p.estimatedOneRepMaxKg,
+    name: 'Estimated 1RM',
+    axis: 'Est. 1RM',
+  },
+  volume: {
+    value: (p: ExerciseProgressPoint) => p.totalVolumeKg,
+    name: 'Volume',
+    axis: 'Volume (total lifted)',
+  },
+} satisfies Record<ChartMetric, unknown>;
+
+/**
+ * One value per session over time as a small line chart. Pure SVG scaled to its container, so
+ * it fits a phone as well as a desktop card; values are also listed in the table below it.
+ */
+function ProgressChart({
   points,
+  metric,
   showEquipment = false,
 }: {
   points: ExerciseProgressPoint[];
+  metric: ChartMetric;
   /** Name each session's equipment in the tooltip (the "All" view). */
   showEquipment?: boolean;
 }) {
   const unit = useWeightUnit();
+  const { value, name, axis } = CHART_METRICS[metric];
+  /** "2416.1 lb (1096 kg)": a session's volume in the user's unit, then the other. */
+  const volumeText = (kg: number) => {
+    const v = formatTableVolume(kg, unit);
+    return `${v.main} (${v.other})`;
+  };
   // The session whose sets are shown: hovered, focused or tapped.
   const [active, setActive] = useState<number | null>(null);
   const width = 320;
   const height = 120;
   const pad = 12;
-  const values = points.map((p) => p.estimatedOneRepMaxKg);
+  const values = points.map(value);
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
   const x = (i: number) => pad + (i * (width - 2 * pad)) / (points.length - 1);
   const y = (v: number) => height - pad - ((v - min) / span) * (height - 2 * pad);
-  const path = points.map((p, i) => `${x(i)},${y(p.estimatedOneRepMaxKg)}`).join(' ');
+  const path = points.map((p, i) => `${x(i)},${y(value(p))}`).join(' ');
   // Sets with a bar or handles show the plates, as logged; the chart and table keep the total.
   type Set = ExerciseProgressPoint['sets'][number];
   const plates = (point: ExerciseProgressPoint, set: Set) =>
@@ -517,19 +541,23 @@ function OneRepMaxChart({
     );
 
   return (
-    <figure className="chart">
+    <figure className={metric === 'volume' ? 'chart chart-volume' : 'chart'}>
       <div className="chart-plot">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           role="img"
-          aria-label={`Estimated 1RM from ${formatWeight(values[0], unit)} to ${formatWeight(values[values.length - 1], unit)}`}
+          aria-label={
+            metric === 'volume'
+              ? `${name} from ${formatTableVolume(values[0], unit).main} to ${formatTableVolume(values[values.length - 1], unit).main}`
+              : `${name} from ${formatWeight(values[0], unit)} to ${formatWeight(values[values.length - 1], unit)}`
+          }
         >
           <polyline points={path} className="chart-line" />
           {points.map((p, i) => (
             <circle
               key={p.performedAt}
               cx={x(i)}
-              cy={y(p.estimatedOneRepMaxKg)}
+              cy={y(value(p))}
               r={3.5}
               className={i === active ? 'active' : undefined}
             />
@@ -539,12 +567,16 @@ function OneRepMaxChart({
             <circle
               key={`hit-${p.performedAt}`}
               cx={x(i)}
-              cy={y(p.estimatedOneRepMaxKg)}
+              cy={y(value(p))}
               r={12}
               className="chart-hit"
               tabIndex={0}
               role="button"
-              aria-label={`${formatSessionDate(p.performedAt)}: ${setsSummary(p)}`}
+              aria-label={
+                metric === 'volume'
+                  ? `${formatSessionDate(p.performedAt)}, volume ${volumeText(p.totalVolumeKg)}`
+                  : `${formatSessionDate(p.performedAt)}: ${setsSummary(p)}`
+              }
               onMouseEnter={() => setActive(i)}
               onMouseLeave={() => setActive(null)}
               onFocus={() => setActive(i)}
@@ -559,14 +591,17 @@ function OneRepMaxChart({
             role="tooltip"
             style={{
               left: `${(x(active) / width) * 100}%`,
-              top: `${(y(shown.estimatedOneRepMaxKg) / height) * 100}%`,
-              // Kept inside the card near its edges.
-              translate: `${active === 0 ? '-12px' : active === points.length - 1 ? 'calc(-100% + 12px)' : '-50%'} calc(-100% - 12px)`,
+              top: `${(y(value(shown)) / height) * 100}%`,
+              // Kept inside the card: points near an edge open the tip towards the middle.
+              translate: `${x(active) < width / 3 ? '-12px' : x(active) > (width * 2) / 3 ? 'calc(-100% + 12px)' : '-50%'} calc(-100% - 12px)`,
             }}
           >
             <strong>{formatSessionDate(shown.performedAt)}</strong>
             {showEquipment && shown.equipment && (
               <span className="chart-tip-note">{sessionEquipment(shown)}</span>
+            )}
+            {metric === 'volume' && (
+              <span className="chart-tip-total">Volume {volumeText(shown.totalVolumeKg)}</span>
             )}
             {/* The sets, then what holds the plates: plates first, bar (or handles) last. */}
             {sameSets(shown) ? (
@@ -606,7 +641,7 @@ function OneRepMaxChart({
       </div>
       <figcaption className="chart-axis">
         <span>{formatShortDate(points[0].performedAt)}</span>
-        <span>Est. 1RM</span>
+        <span>{axis}</span>
         <span>{formatShortDate(points[points.length - 1].performedAt)}</span>
       </figcaption>
     </figure>
@@ -840,10 +875,18 @@ function ExerciseProgress({ exercise }: { exercise: Exercise }) {
             </div>
           </dl>
           {progress.points.length > 1 && (
-            <OneRepMaxChart
-              points={progress.points}
-              showEquipment={severalEquipment && !equipment}
-            />
+            <>
+              <ProgressChart
+                points={progress.points}
+                metric="oneRepMax"
+                showEquipment={severalEquipment && !equipment}
+              />
+              <ProgressChart
+                points={progress.points}
+                metric="volume"
+                showEquipment={severalEquipment && !equipment}
+              />
+            </>
           )}
           <table className="compact">
             <thead>
